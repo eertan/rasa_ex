@@ -1,0 +1,13 @@
+recipe: default.v1
+assistant_id: nearest-operator
+language: en
+pipeline:
+- name: NLUCommandAdapter
+- name: CompactLLMCommandGenerator
+  llm:
+    model_group: ollama_llm
+policies:
+- name: FlowPolicy
+- name: IntentlessPolicy
+  llm:
+    model_group: ollama_llm

@@ -1,0 +1,89 @@
+version: "3.1"
+
+slots:
+  use_case:
+    type: text
+    mappings:
+      - type: from_llm
+  
+  primary_key:
+    type: text
+    mappings:
+      - type: from_text # Removed 'conditions: active_loop' (Not valid in Flows)
+
+  target_column:
+    type: text
+    mappings:
+      - type: from_text
+
+  user_confirms_target:
+    type: bool
+    mappings:
+      - type: from_intent
+        value: true
+        intent: affirm
+      - type: from_intent
+        value: false
+        intent: deny
+
+  audit_status:
+    type: categorical
+    values:
+      - pass
+      - leakage
+      - sparsity
+    mappings:
+      - type: custom 
+
+  performance_metric:
+    type: float
+    mappings:
+      - type: custom
+      
+  threshold:
+    type: float
+    mappings:
+      - type: custom
+
+  model_arch:
+    type: text
+    mappings:
+      - type: custom
+
+  suggested_target:
+    type: text
+    mappings:
+      - type: custom
+  
+  grain_type:
+    type: text
+    mappings:
+      - type: custom
+
+actions:
+  - action_run_clustering
+  - action_execute_automl_pipeline
+  - action_diagnose_failure
+  - action_define_grain
+  - action_propose_target
+  - action_audit_data
+  - action_auto_feature_eng
+  - action_select_model_architecture
+
+responses:
+  utter_ask_use_case:
+    - text: "What is your use case? (e.g., Churn, Segmentation, LTV)"
+  utter_ask_primary_key:
+    - text: "I need a primary key to proceed. Which column represents the unique entity?"
+  utter_show_sample_columns:
+    - text: "I can't find a valid ID. Here are the sample columns. Please specify the ID manually."
+  utter_ask_user_confirms_target:
+    - text: "Based on your use case, I suggest using '{suggested_target}' as the target. Do you agree?"
+  utter_ask_target_column:
+    - text: "Okay, please type the name of the column you wish to predict."
+  utter_remove_future_features:
+    - text: "Warning: Data leakage detected. I am removing future-dated features."
+  utter_warn_low_quality:
+    - text: "Warning: High sparsity detected. Model performance may be low."
+  utter_deployment_ready:
+    - text: "Success! The model metrics have passed the threshold and it is ready for deployment."

@@ -1,0 +1,105 @@
+flows:
+  # 1. ENTRY POINT
+  automl_entry_flow: 
+    description: "Start of the AutoML process. Identifies intent and routes to specific tasks."
+    steps:
+      - id: "ask_intent"
+        collect: "use_case"
+        next:
+          - if: "slots.use_case == 'segmentation'"
+            then: "unsupervised_task"
+          - else: "link_supervised"
+      
+      - id: "unsupervised_task"
+        action: "action_run_clustering"
+        next: "link_execution"
+
+      - id: "link_supervised"
+        link: "supervised_learning_flow"
+
+      - id: "link_execution"
+        link: "pipeline_execution_flow"
+
+  # 2. SUPERVISED LEARNING PATH
+  supervised_learning_flow:
+    description: "Handles Entity Resolution, Target definition, and Model Training."
+    steps:
+      # --- Entity Resolution ---
+      - id: "identify_entity"
+        collect: "primary_key"
+        rejections:
+          # FIX: Syntax for rejections is 'if' and 'utter' (no 'then', no 'action')
+          - if: "slots.primary_key == null"
+            utter: "utter_show_sample_columns"
+        next: "define_grain"
+
+      - id: "define_grain"
+        action: "action_define_grain"
+        next:
+          - if: "slots.target_column != null"
+            then: "audit_health" 
+          - else: "suggest_target"
+
+      # --- Target Specification ---
+      - id: "suggest_target"
+        action: "action_propose_target"
+        next: "verify_suggestion"
+
+      - id: "verify_suggestion"
+        collect: "user_confirms_target"
+        next:
+          - if: "slots.user_confirms_target == true"
+            then: "audit_health"
+          - else: "ask_manual_target"
+
+      - id: "ask_manual_target"
+        collect: "target_column"
+        next: "audit_health"
+
+      # --- Audit & Guardrails ---
+      - id: "audit_health"
+        action: "action_audit_data"
+        next:
+          - if: "slots.audit_status == 'leakage'"
+            then: "warn_leakage"
+          - if: "slots.audit_status == 'sparsity'"
+            then: "warn_sparsity"
+          - else: "feature_engineering"
+
+      - id: "warn_leakage"
+        action: "utter_remove_future_features"
+        next: "audit_health" 
+
+      - id: "warn_sparsity"
+        action: "utter_warn_low_quality"
+        next: "audit_health" 
+
+      # --- Feature Engineering ---
+      - id: "feature_engineering"
+        action: "action_auto_feature_eng"
+        next: "model_selection"
+
+      - id: "model_selection"
+        action: "action_select_model_architecture"
+        next: "go_to_pipeline"
+
+      - id: "go_to_pipeline"
+        link: "pipeline_execution_flow"
+
+  # 3. SHARED EXECUTION PIPELINE
+  pipeline_execution_flow:
+    description: "Executes the model training and checks performance."
+    steps:
+      - id: "execute_pipeline"
+        action: "action_execute_automl_pipeline"
+        next:
+          - if: "slots.performance_metric > slots.threshold"
+            then: "end_success"
+          - else: "troubleshoot"
+
+      - id: "troubleshoot"
+        action: "action_diagnose_failure"
+        next: "execute_pipeline"
+
+      - id: "end_success"
+        action: "utter_deployment_ready"
